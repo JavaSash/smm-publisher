@@ -8,6 +8,9 @@
   },
   "scripts": {
     "generate": "node src/generate.ts",
-    "test": "node --test test/image-generator.test.ts"
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "yaml": "2.8.2"
   }
 }
