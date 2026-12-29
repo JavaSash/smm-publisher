@@ -8,9 +8,11 @@
   },
   "scripts": {
     "generate": "node src/generate.ts",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "cover": "node src/cover.ts"
   },
   "dependencies": {
-    "yaml": "2.8.2"
+    "yaml": "2.8.2",
+    "playwright": "1.51.1"
   }
 }
