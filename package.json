@@ -1,0 +1,13 @@
+{
+  "name": "smm-publisher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "generate": "node src/generate.ts",
+    "test": "node --test test/image-generator.test.ts"
+  }
+}
