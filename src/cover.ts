@@ -1,0 +1,12 @@
+import {readFile,writeFile,mkdir} from "node:fs/promises";
+import {dirname} from "node:path";
+import {readDraft} from "./post-artifact.ts";
+import {CoverRenderer} from "./cover-renderer.ts";
+const [artifact,image,output] = process.argv.slice(2);
+if (!artifact || !image || !output || !/\.jpe?g$/i.test(output)) throw Error("Usage: npm run cover -- post.yaml image.jpg output.jpg");
+const post = readDraft(await readFile(artifact,"utf8"),artifact);
+if (!post) throw Error("Only DRAFT artifacts can be rendered");
+const bytes = await new CoverRenderer().render(post,await readFile(image));
+await mkdir(dirname(output),{recursive:true});
+await writeFile(output,bytes,{flag:"wx"});
+console.log(output);
