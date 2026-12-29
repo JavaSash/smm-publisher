@@ -1,0 +1,53 @@
+{
+  "id": "27128b55-8cca-41b3-924e-0d797f53a950",
+  "name": "Код и кошелёк",
+  "fontFamily": "Segoe UI",
+  "categories": [
+    {
+      "id": "5b79ef9c-5f72-4aee-8133-8b4ca181c5f5",
+      "name": "ИИ",
+      "background": "#101f2d",
+      "accent": "#79b9df",
+      "text": "#f4e6d0",
+      "gradientOpacity": 0.9
+    },
+    {
+      "id": "87e4c165-fbbf-4795-ba26-4013da40ed06",
+      "name": "Разработка",
+      "background": "#211c19",
+      "accent": "#d99a60",
+      "text": "#f4e6d0",
+      "gradientOpacity": 0.9
+    },
+    {
+      "id": "d2779ce7-e1ac-4147-82fb-dd1512eced69",
+      "name": "Wimme",
+      "background": "#142326",
+      "accent": "#76b5a5",
+      "text": "#f4e6d0",
+      "gradientOpacity": 0.9
+    },
+    {
+      "id": "ec3a0cfc-dbed-4564-8be1-56690240d7e6",
+      "name": "Финансы",
+      "background": "#222119",
+      "accent": "#c9b477",
+      "text": "#f4e6d0",
+      "gradientOpacity": 0.9
+    }
+  ],
+  "defaults": {
+    "cover": {
+      "brand": 68,
+      "category": 40,
+      "title": 114
+    },
+    "extra": {
+      "brand": 42,
+      "category": 36,
+      "title": 48
+    }
+  },
+  "createdAt": 1798389841413,
+  "updatedAt": 1798391256638
+}
