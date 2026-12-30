@@ -9,7 +9,8 @@
   "scripts": {
     "generate": "node src/generate.ts",
     "test": "node --test test/*.test.ts",
-    "cover": "node src/cover.ts"
+    "cover": "node src/cover.ts",
+    "publish": "node src/publish.ts"
   },
   "dependencies": {
     "yaml": "2.8.2",

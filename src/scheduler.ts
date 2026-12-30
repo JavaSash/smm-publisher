@@ -10,9 +10,11 @@ function validate(value: number): void {
 function localDay(value: number): number {
   return Math.floor((value + OFFSET) / DAY);
 }
-function windowFor(day: number): [number, number] {
+export interface Schedule { intervalDays:number; weekdays:[number,number]; weekends:[number,number] }
+export const defaultSchedule:Schedule={intervalDays:2,weekdays:[1095,1200],weekends:[720,1080]};
+function windowFor(day: number, schedule:Schedule): [number, number] {
   const weekday = ((day + 4) % 7 + 7) % 7;
-  return weekday === 0 || weekday === 6 ? [720,1080] : [1095,1200];
+  return weekday === 0 || weekday === 6 ? schedule.weekends : schedule.weekdays;
 }
 
 /**
@@ -26,21 +28,23 @@ export function nextPublication(
   timestamps: readonly number[],
   now = Math.floor(Date.now() / 1000),
   random: () => number = Math.random,
+  schedule:Schedule=defaultSchedule,
 ): number {
   validate(now);
+  if(!Number.isSafeInteger(schedule.intervalDays)||schedule.intervalDays<1||![schedule.weekdays,schedule.weekends].every(w=>w.length===2&&w.every(n=>Number.isInteger(n)&&n>=0&&n<1440)&&w[0]<=w[1])) throw Error("Invalid schedule");
   let latest: number | undefined;
   for (const value of timestamps) {
     validate(value);
     if (latest === undefined || value > latest) latest = value;
   }
-  let day = Math.max(localDay(now), latest === undefined ? localDay(now) : localDay(latest) + 2);
-  let [start,end] = windowFor(day);
+  let day = Math.max(localDay(now), latest === undefined ? localDay(now) : localDay(latest) + schedule.intervalDays);
+  let [start,end] = windowFor(day,schedule);
   let midnight = day * DAY - OFFSET;
   start = Math.max(start, Math.floor((now - midnight) / 60) + 1);
   if (start > end) {
     day++;
     midnight = day * DAY - OFFSET;
-    [start,end] = windowFor(day);
+    [start,end] = windowFor(day,schedule);
   }
   const r = random();
   if (!Number.isFinite(r) || r < 0 || r >= 1) throw Error("Random source must return a value in [0,1)");

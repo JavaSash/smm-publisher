@@ -7,5 +7,25 @@
     "TECH": "backgrounds/tech.jpg",
     "DEV_DIARY": "backgrounds/wimme.jpg",
     "PERSONAL_FINANCE": "backgrounds/finance.jpg"
-  }
+  },
+  "categories": {
+    "AI": "ИИ",
+    "TECH": "Разработка",
+    "DEV_DIARY": "Wimme",
+    "PERSONAL_FINANCE": "Финансы"
+  },
+  "schedule": {
+    "timezone": "Europe/Moscow",
+    "intervalDays": 2,
+    "weekdays": {
+      "from": "18:15",
+      "to": "20:00"
+    },
+    "weekends": {
+      "from": "12:00",
+      "to": "18:00"
+    }
+  },
+  "imageProvider": "cloudflare",
+  "publisher": "vk"
 }
