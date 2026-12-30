@@ -1,4 +1,3 @@
-import type {ImageGenerator} from "./image-generator.ts";
 export interface PublicationPost {
   id: number;
   category: string;
@@ -19,7 +18,7 @@ export interface PublicationScheduler {
 export interface Publication {
   postId: number;
   message: string;
-  cover: Buffer;
+  covers: Buffer[];
   publishDate: number;
 }
 export interface PublicationResult { externalId: string }
@@ -27,7 +26,7 @@ export interface Publisher {
   getPublicationDates(): Promise<number[]>;
   schedule(publication: Publication): Promise<PublicationResult>;
 }
-export type Stage = "scan" | "history" | "schedule-date" | "generate-image" | "render-cover" | "publish" | "save-status";
+export type Stage = "scan" | "history" | "schedule-date" | "generate-image" | "load-background" | "render-cover" | "publish" | "save-status";
 export interface FailureNotice {
   project: string;
   stage: Stage;
@@ -39,11 +38,12 @@ export interface FailureNotice {
   publishDate?: number;
   retrySafety: "before-publication" | "reconcile-required";
 }
-export interface Notifier { failure(notice: FailureNotice): Promise<void> }
+export interface WarningNotice { project: string; post: {id:number;title:string}; stage: "generate-image"; reason: string }
+export interface Notifier { failure(notice: FailureNotice): Promise<void>; warning(notice: WarningNotice): Promise<void> }
+export interface CoverPreparation { prepare(post: PublicationPost, warn: (reason:string)=>Promise<void>): Promise<Buffer[]> }
 export interface PipelineDependencies {
   repository: PostRepository;
-  generator: ImageGenerator;
-  renderer: CoverStrategy;
+  covers: CoverPreparation;
   scheduler: PublicationScheduler;
   publisher: Publisher;
   notifier: Notifier;

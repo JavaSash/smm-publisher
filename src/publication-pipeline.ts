@@ -1,5 +1,7 @@
 import type {PipelineDependencies, PublicationPost, FailureNotice, Stage} from "./pipeline-contracts.ts";
 
+import {CoverError} from "./cover-service.ts";
+
 export class PipelineError extends Error {
   readonly notice: FailureNotice;
   notificationFailed = false;
@@ -44,14 +46,16 @@ export class PublicationPipeline {
         stage = "schedule-date";
         publishDate = d.scheduler.next(dates);
         if (!Number.isSafeInteger(publishDate) || publishDate <= this.now() || dates.some(date=>date>=publishDate!)) throw Error("Invalid or non-future publication date");
-        stage = "generate-image";
-        const image = await d.generator.generate(item.imagePrompt);
         stage = "render-cover";
-        const cover = await d.renderer.render(item,image);
+        const covers = await d.covers.prepare(item,async reason=>{
+          try { await d.notifier.warning({project:this.project,post:{id:item.id,title:item.title},stage:"generate-image",reason}); }
+          catch { console.warn("Fallback warning delivery failed for post "+item.id); }
+        });
+        if (!covers.length) throw Error("No covers prepared");
         stage = "schedule-date";
         if (publishDate <= this.now()) throw Error("Publication date elapsed during rendering");
         stage = "publish";
-        const result = await d.publisher.schedule({postId:item.id,message:item.message,cover,publishDate});
+        const result = await d.publisher.schedule({postId:item.id,message:item.message,covers,publishDate});
         if (typeof result.externalId !== "string" || !result.externalId.trim()) throw Error("Missing publication confirmation ID");
         externalId = result.externalId;
         stage = "save-status";
@@ -61,6 +65,7 @@ export class PublicationPipeline {
       }
       return completed;
     } catch (cause) {
+      if (cause instanceof CoverError) stage = cause.stage;
       // Adapter errors must not contain credentials or raw sensitive request data.
       const notice: FailureNotice = {
         project:this.project,stage,post:post && {id:post.id,title:post.title},

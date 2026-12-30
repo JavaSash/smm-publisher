@@ -13,7 +13,7 @@ export function categoryId(project: {categories: {id:string;name:string}[]}, cat
 export class CoverRenderer implements CoverStrategy {
   private readonly url: URL;
   private readonly brandFile: string | URL;
-  constructor(url = "http://127.0.0.1:4173/design-constructor/", brandFile: string | URL = new URL("../config/brand.json",import.meta.url)) {
+  constructor(url = "http://127.0.0.1:4173/design-constructor/", brandFile: string | URL = new URL("../config/code-and-wallet/brand.json",import.meta.url)) {
     this.brandFile = brandFile;
     this.url = new URL(url);
     if (this.url.protocol !== "http:" || !["127.0.0.1","localhost"].includes(this.url.hostname)) throw Error("Local renderer required");
