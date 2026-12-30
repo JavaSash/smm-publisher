@@ -20,7 +20,15 @@ test("dry-run pipeline writes both covers and never saves source status",async()
  assert.equal(await readFile(join(root,"009","cover-static.jpg"),"utf8"),"static");
  assert.equal(await readFile(join(root,"009","message.txt"),"utf8"),"body");
  const meta=JSON.parse(await readFile(join(root,"009","publication.json"),"utf8"));assert.equal(meta.publishDate,200);assert.equal(meta.fallback,false);
- await assert.rejects(publisher.schedule({postId:9,message:"other",covers:[Buffer.from("a"),Buffer.from("b")],publishDate:300}),/already exists/);
+ await publisher.schedule({postId:9,message:"other",covers:[Buffer.from("a"),Buffer.from("b")],publishDate:300});
+ assert.equal(await readFile(join(root,"009","message.txt"),"utf8"),"other");
+ assert.equal(await readFile(join(root,"009","cover-ai.jpg"),"utf8"),"a");
+ const staticPublisher=new DryRunPublisher(root,[],"static",new Map());
+ await staticPublisher.schedule({postId:9,message:"static",covers:[Buffer.from("new")],publishDate:400});
+ assert.deepEqual((await readdir(join(root,"009"))).sort(),["cover-static.jpg","message.txt","publication.json"]);
+ await assert.rejects(staticPublisher.schedule({postId:9,message:"bad",covers:[Buffer.from("bad")],publishDate:NaN}),/Invalid time value/);
+ assert.equal(await readFile(join(root,"009","message.txt"),"utf8"),"static");
+ assert.deepEqual(await readdir(root),["009"]);
  }finally{await rm(root,{recursive:true,force:true});}
 });
 test("fallback output is correctly named",async()=>{
@@ -42,4 +50,14 @@ test("dry-run selection uses only repository queue",async()=>{
 test("custom schedule changes interval and window",()=>{
  const now=Date.parse("2026-12-28T08:00:00Z")/1000;
  assert.equal(nextPublication([now],now,()=>0,{intervalDays:1,weekdays:[600,600],weekends:[600,600]}),Date.parse("2026-12-29T07:00:00Z")/1000);
+});
+
+test("local publication failures do not require external reconciliation",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"smm-dry-"));
+ try{
+ const publisher=new DryRunPublisher(root,[],"compare",new Map());
+ const notifier=new ConsoleNotifier();
+ const repository=new DryRunRepository({pending:async()=>[post],markScheduled:async()=>{}});
+ await assert.rejects(new PublicationPipeline("test",{repository,publisher,notifier,covers:{prepare:async()=>[Buffer.from("one")]},scheduler:{next:()=>200}},()=>100).run(),(e:any)=>e.notice.stage==="publish"&&e.notice.retrySafety==="before-publication");
+ }finally{await rm(root,{recursive:true,force:true});}
 });

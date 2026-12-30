@@ -72,7 +72,7 @@ export class PublicationPipeline {
         reason:cause instanceof Error ? cause.message : "Unknown failure",
         completed,remaining:posts === undefined ? undefined : posts.length-completed,
         externalId,publishDate,
-        retrySafety:stage==="publish" || stage==="save-status" ? "reconcile-required" : "before-publication",
+        retrySafety:!d.publisher.localOnly && (stage==="publish" || stage==="save-status") ? "reconcile-required" : "before-publication",
       };
       const error = new PipelineError(notice,cause);
       try { await d.notifier.failure(notice); } catch { error.notificationFailed = true; }

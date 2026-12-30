@@ -1,4 +1,4 @@
-import {mkdir,writeFile,rename,rm,access} from "node:fs/promises";
+import {mkdir,writeFile,rename,rm,lstat} from "node:fs/promises";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import type {Publisher,Publication,PostRepository,PublicationPost,Notifier,WarningNotice} from "./pipeline-contracts.ts";
@@ -15,13 +15,13 @@ export class ConsoleNotifier implements Notifier {
  async failure(n:Parameters<Notifier["failure"]>[0]){console.error(JSON.stringify(n));}
 }
 export class DryRunPublisher implements Publisher {
+ readonly localOnly=true;
  private readonly root:string;private readonly history:readonly number[];private readonly mode:CoverMode;private readonly warnings:ReadonlyMap<number,WarningNotice>;
  constructor(root:string,history:readonly number[],mode:CoverMode,warnings:ReadonlyMap<number,WarningNotice>){this.root=root;this.history=history;this.mode=mode;this.warnings=warnings;}
  async getPublicationDates(){return [...this.history];}
  async schedule(p:Publication){
   await mkdir(this.root,{recursive:true});
   const id=String(p.postId).padStart(3,"0"),dest=join(this.root,id),temp=join(this.root,"."+id+"-"+randomUUID());
-  try{await access(dest);throw Error("Output already exists: "+dest);}catch(e){if((e as NodeJS.ErrnoException).code!=="ENOENT")throw e;}
   const warning=this.warnings.get(p.postId),fallback=!!warning;
   const names=this.mode==="compare"&&!fallback?["cover-ai.jpg","cover-static.jpg"]:[this.mode==="static"||fallback?"cover-static.jpg":"cover-ai.jpg"];
   if(names.length!==p.covers.length)throw Error("Unexpected cover count");
@@ -30,7 +30,21 @@ export class DryRunPublisher implements Publisher {
    for(let i=0;i<names.length;i++)await writeFile(join(temp,names[i]),p.covers[i],{flag:"wx"});
    await writeFile(join(temp,"message.txt"),p.message,{flag:"wx"});
    await writeFile(join(temp,"publication.json"),JSON.stringify({postId:p.postId,publishDate:p.publishDate,publishDateUtc:new Date(p.publishDate*1000).toISOString(),coverMode:this.mode,fallback,warning:warning?.reason,covers:names,dryRun:true},null,2)+"\n",{flag:"wx"});
-   await rename(temp,dest);
+   const lock=join(this.root,"."+id+".lock"),backup=temp+"-previous";
+   await mkdir(lock);
+   try{
+    let previous=false;
+    try{
+     const stat=await lstat(dest);
+     if(!stat.isDirectory()||stat.isSymbolicLink())throw Error("Output is not a regular directory: "+dest);
+     await rename(dest,backup);previous=true;
+    }catch(e){if((e as NodeJS.ErrnoException).code!=="ENOENT")throw e;}
+    try{await rename(temp,dest);}catch(e){
+     if(previous){try{await rename(backup,dest);}catch(restore){throw new AggregateError([e,restore],"Output replacement failed; previous results retained at "+backup);}}
+     throw e;
+    }
+    if(previous)await rm(backup,{recursive:true,force:true});
+   }finally{await rm(lock,{recursive:true,force:true});}
   }finally{await rm(temp,{recursive:true,force:true});}
   return {externalId:"dry-run-"+id};
  }

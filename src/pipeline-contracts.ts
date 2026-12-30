@@ -23,6 +23,7 @@ export interface Publication {
 }
 export interface PublicationResult { externalId: string }
 export interface Publisher {
+  readonly localOnly?: boolean;
   getPublicationDates(): Promise<number[]>;
   schedule(publication: Publication): Promise<PublicationResult>;
 }
