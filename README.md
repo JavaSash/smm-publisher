@@ -33,7 +33,7 @@ npm.cmd run generate -- prompt.txt output/image.jpg
 
 ## Контракт SMM (002)
 
-Источник: `ai-models/agents/posts/posted/`. Перенос человеком в posted является разрешением на обработку. Из draft/ автоматически ничего не публикуется. Обрабатывается только статус DRAFT; остальные известные статусы пропускаются. Проверяются id (совпадает с префиксом имени), категория, title, content, image_prompt и наличие точного хештега категории в content. Отсутствие image_prompt допустимо для редакционного артефакта, но блокирует автоматическую генерацию. VK body = необязательный context_intro + content, без title и без добавления повторного хештега. markScheduled возвращает исходный YAML с заменой только значения status; вызывать исключительно после успешного планирования. Запись в ai-models будет реализована на этапе интеграции. Новые поля не вводятся.
+Источник: `ai-models/agents/posts/posted/`. Перенос человеком в posted является разрешением на обработку. Из draft/ автоматически ничего не публикуется. Обрабатывается только статус DRAFT; остальные известные статусы пропускаются. Проверяются id (совпадает с префиксом имени), категория, title, content, image_prompt и наличие точного хештега категории в content. Отсутствие image_prompt допустимо для редакционного артефакта, но блокирует автоматическую генерацию. VK body = необязательный context_intro + content, без title и без добавления повторного хештега. markScheduled возвращает исходный YAML с заменой только значения status; вызывать исключительно после успешного планирования. Локальная запись реализована в YamlPostRepository; Git-коммит статуса будет подключён на этапе интеграции. Новые поля не вводятся.
 
 
 ## 003 — Cover rendering
@@ -55,7 +55,7 @@ npm.cmd test
 npm.cmd run cover -- "001_example.yaml" "background.jpg" "output/cover.jpg"
 ```
 
-Use a real DRAFT artifact and JPEG background. Linux runner: `npx playwright install --with-deps chromium --only-shell`; install `fonts-noto-color-emoji` for emoji fallback if absent. The preview is temporary; CI orchestration belongs to 005. The renderer uses Noto Sans bundled with Design Constructor, centered cover fit and JPEG quality 95%. Brand settings are in config/brand.json; original ZIP and its background assets are not required. No AI API call is made by this command.
+Use a real DRAFT artifact and JPEG background. Linux runner: `npx playwright install --with-deps chromium --only-shell`; install `fonts-noto-color-emoji` for emoji fallback if absent. The preview is temporary; CI orchestration belongs to 005. The renderer uses Noto Sans bundled with Design Constructor, centered cover fit and JPEG quality 95%. Brand settings are in `config/code-and-wallet/brand.json`; the original ZIP is not required. The standalone cover command takes an explicit JPEG background. No AI API call is made by this command.
 
 Acceptance pending: build both repositories, run tests, render all four categories and visually inspect Cyrillic, long titles and emoji. 
 
@@ -76,10 +76,37 @@ Acceptance pending: build both repositories, run tests, render all four categori
 
 ## 005.1 — Ядро pipeline
 
-PublicationPipeline принимает название проекта и стратегии PostRepository, ImageGenerator, CoverStrategy, PublicationScheduler, Publisher, Notifier через конструктор. YamlPostRepository читает только agents/posts/posted, проверяет весь батч до внешних вызовов, сортирует по ID и отклоняет дубликаты. Пустая очередь не вызывает внешние API. История дат загружается один раз, после каждого успешного сохранения статуса пополняется. Scheduler можно подключить как {next: dates => nextPublication(dates)}. CoverRenderer принимает необязательный путь к файлу бренда.
+PublicationPipeline принимает название проекта и стратегии PostRepository, CoverPreparation, PublicationScheduler, Publisher, Notifier через конструктор. CoverService реализует CoverPreparation и использует ImageGenerator, CoverStrategy и BackgroundProvider. YamlPostRepository читает только agents/posts/posted, проверяет весь батч до внешних вызовов, сортирует по ID и отклоняет дубликаты. Пустая очередь не вызывает внешние API. История дат загружается один раз, после каждого успешного сохранения статуса пополняется. Scheduler можно подключить как {next: dates => nextPublication(dates)}. CoverRenderer принимает необязательный путь к файлу бренда.
 
 После подтверждения Publisher сохраняется только статус SCHEDULED, с проверкой исходного содержимого и заменой через временный файл. Это не распределённая блокировка. При сбое публикации или сохранения статуса требуется сверка с площадкой перед повторным запуском. Автоматический retry пока не реализован; реальную автоматическую публикацию не включать до 006.
 
-PipelineError содержит исходную причину и FailureNotice: проект, этап, пост (если известен), причина, число завершённых и оставшихся постов, дата и внешний ID при наличии, необходимость сверки. Ошибка Notifier не маскирует исходную ошибку. Адаптеры обязаны исключать секреты из сообщений ошибок. Telegram и инфраструктурные уведомления — 007. CLI, конфигурация проекта и dry-run — последующие этапы 005; существующие правила категории и расписания пока остаются специфичными для первого проекта.
+PipelineError содержит исходную причину и FailureNotice: проект, этап, пост (если известен), причина, число завершённых и оставшихся постов, дата и внешний ID при наличии, необходимость сверки. Ошибка Notifier не маскирует исходную ошибку. Адаптеры обязаны исключать секреты из сообщений ошибок. Telegram и инфраструктурные уведомления — 007. CLI, загрузка конфигурации проекта и dry-run — последующие этапы 005; существующие правила категории и расписания пока остаются специфичными для первого проекта.
 
 Проверка: npm.cmd test. Новые тесты используют fake-стратегии и временные локальные файлы, без сетевых запросов.
+
+
+### Конфигурация проектов и режимы обложек
+
+```text
+config/
+  code-and-wallet/
+    project.json
+    brand.json
+    backgrounds/
+      ai.jpg
+      tech.jpg
+      wimme.jpg
+      finance.jpg
+```
+
+project.json содержит имя проекта, coverMode, путь к brand.json и маппинг категорий на JPEG-фоны относительно директории проекта. brand.json содержит настройки Design Constructor. BackgroundProvider получает базовый фон, CoverRenderer рендерит переданное изображение; ZIP и IndexedDB для автоматизации не нужны.
+
+| coverMode | Поведение |
+| --- | --- |
+| auto | ИИ-фон; при ошибке генерации — базовый фон и предупреждение |
+| static | Только базовый фон, без вызова ИИ |
+| compare | ИИ-обложка и базовая обложка в одной отложенной публикации, в указанном порядке; при ошибке генерации — только базовая и предупреждение |
+
+В compare человек может удалить лишнюю обложку в VK до публикации. Publisher принимает covers: Buffer[]. При успешном fallback батч продолжается; при ошибке загрузки базового фона или рендеринга — fail-fast. Notifier.warning сообщает о fallback; ошибка доставки предупреждения не останавливает батч. Реальный VK Publisher и Telegram Notifier ещё не подключены.
+
+Режимы реализованы в CoverService; автоматическое чтение project.json и сборка зависимостей относятся к 005.2. Пока image_prompt остаётся обязательным для YAML DRAFT. Текущая конфигурация code-and-wallet использует compare. Проверка: npm.cmd test (ожидается 54 теста; прогон после доработки ещё не подтверждён).
