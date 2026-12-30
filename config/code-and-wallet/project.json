@@ -1,6 +1,6 @@
 {
   "name": "Код и кошелёк",
-  "coverMode": "auto",
+  "coverMode": "compare",
   "brand": "brand.json",
   "backgrounds": {
     "AI": "backgrounds/ai.jpg",
