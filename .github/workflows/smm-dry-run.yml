@@ -1,0 +1,69 @@
+name: SMM dry-run
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smm-code-and-wallet
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: smm-publisher
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: JavaSash/ai-models
+          ref: main
+          path: ai-models
+          token: ${{ secrets.SMM_CONTENT_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: JavaSash/design-constructor
+          ref: a13db82997de12908618d04848c62ac7e61b97b5
+          path: design-constructor
+          token: ${{ secrets.SMM_CONTENT_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install publisher dependencies and test
+        working-directory: smm-publisher
+        run: |
+          npm install
+          npm test
+          npx playwright install --with-deps chromium --only-shell
+      - name: Build renderer
+        working-directory: design-constructor
+        run: |
+          npm install
+          npm run build
+      - name: Prepare publications
+        working-directory: smm-publisher
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm --prefix ../design-constructor run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/design-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/design-constructor/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/design-constructor/ >/dev/null
+          npm run publish -- --project code-and-wallet --dry-run
+      - name: Upload prepared publications
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-and-wallet-dry-run
+          path: smm-publisher/output/code-and-wallet/
+          retention-days: 7
+          if-no-files-found: ignore
